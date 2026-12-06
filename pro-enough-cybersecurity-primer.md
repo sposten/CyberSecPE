@@ -737,14 +737,16 @@ Three DNS records stop people from easily forging email from your domain:
 
 | Record | What it says |
 | :--- | :--- |
-| **SPF** | Which servers may send mail for this domain |
-| **DKIM** | Public key to verify the signature the sending server adds to each message |
-| **DMARC** | What receivers should do when SPF/DKIM fail (`none`, `quarantine`, `reject`) and where to send reports |
+| **SPF** | Which servers may send mail for the envelope sender domain (`Return-Path`), not the visible `From:` header |
+| **DKIM** | Public key to verify the cryptographic signature the sending server adds under its signing domain (`d=`) |
+| **DMARC** | Requires **domain alignment**—*either* SPF *or* DKIM must pass with a domain matching the visible `From:` header—and tells receivers what to do if neither aligns (`none`, `quarantine`, `reject`) plus where to send reports |
+
+Alignment is why DMARC matters: without it, an attacker can pass SPF and DKIM for `attacker.example` while forging `From: ceo@example.com`. Requiring *either* aligned SPF *or* aligned DKIM also lets legitimately forwarded mail (which often breaks SPF) still pass via DKIM.
 
 ```bash
 dig +short TXT example.com              # look for "v=spf1 ..."
 dig +short TXT _dmarc.google.com        # a real DMARC policy
-dig +dnssec example.com A | grep -E "flags|RRSIG"   # "ad" flag = validated by your resolver
+dig +dnssec @1.1.1.1 example.com A | grep -E "flags|RRSIG"   # "ad" flag = validated (query a validating resolver like 1.1.1.1 or 9.9.9.9)
 ```
 
 #### Wi-Fi Security
@@ -1649,7 +1651,7 @@ Every term, acronym and tool mentioned in this primer, in plain English.
 - **Diffie-Hellman / ECDHE:** Key-exchange methods that let two parties agree on a secret in public.
 - **Digital signature:** Proof, made with a private key, of who signed data and that it's unchanged.
 - **DKIM (DomainKeys Identified Mail):** Email signatures verified with a key published in DNS.
-- **DMARC (Domain-based Message Authentication, Reporting and Conformance):** A DNS policy telling receivers what to do with mail failing SPF/DKIM.
+- **DMARC (Domain-based Message Authentication, Reporting and Conformance):** A DNS policy requiring either SPF or DKIM to pass and align with the visible `From:` domain, telling receivers how to handle failures.
 - **DNS (Domain Name System):** Turns names into IP addresses.
 - **DNSSEC (DNS Security Extensions):** Signed DNS records.
 - **DoH / DoT (DNS over HTTPS / DNS over TLS):** Encrypted DNS lookups.
