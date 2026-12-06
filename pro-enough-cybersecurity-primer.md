@@ -528,12 +528,14 @@ The modern rule: use **authenticated encryption (AEAD)**, which both encrypts an
 
 The hard part is **key management**: where the key lives, who can use it, how you rotate it. That's what cloud key management services (AWS KMS, Google Cloud KMS, Azure Key Vault) are for.
 
-#### Asymmetric Encryption: Public and Private Keys
-**Asymmetric** (public-key) cryptography uses a **key pair**. The **public key** can be shared with the world; the **private key** never leaves its owner. Data encrypted with the public key can only be decrypted with the private key.
+#### Asymmetric (Public-Key) Cryptography: Public and Private Keys
+**Asymmetric** (public-key) cryptography uses a **key pair**. The **public key** can be shared with the world; the **private key** never leaves its owner. Unlike older textbook examples suggest, modern public-key algorithms are specialized for different jobs:
 
-Analogy: a mailbox with a slot. Anyone can drop a letter in (public key), only the owner has the key to open it (private key).
+- **Encryption / key encapsulation** (anyone locks with the public key, only the owner unlocks with the private key—like a mailbox slot): **RSA-OAEP** and post-quantum **ML-KEM** (Section 13).
+- **Digital signatures** (sign with the private key, verify with the public key): **Ed25519**, **ECDSA**, **RSA-PSS**, and **ML-DSA**.
+- **Key exchange** (both sides derive a shared secret together): **X25519** and **ECDHE**.
 
-Common algorithms: **RSA**, and elliptic-curve schemes like **ECDSA**, **Ed25519** and **X25519**. Asymmetric crypto is slow, so real systems use it to set up a shared symmetric key, then switch to AES or ChaCha20 for the data.
+Don't mix these up: **Ed25519** and **ECDSA** cannot encrypt data, **X25519** cannot sign, and even with RSA you should never reuse the same key pair for both encryption and signing. Because asymmetric crypto is slow, real systems use key exchange or key encapsulation to establish a shared symmetric key, then switch to AES-GCM or ChaCha20-Poly1305 for the bulk data.
 
 #### Digital Signatures: Proving Who Sent It
 Flip the mailbox around. The owner uses the **private key to sign** a message; anyone with the **public key can verify** the signature. A valid signature proves the message came from the key's owner (**authenticity**), wasn't changed (**integrity**), and they can't easily deny it (**non-repudiation**). Software updates, signed Git commits, container images, TLS certificates and passkeys all rely on signatures.
@@ -1593,7 +1595,7 @@ Every term, acronym and tool mentioned in this primer, in plain English.
 - **APT (Advanced Persistent Threat):** A skilled, well-resourced attacker group, often state-linked, that stays in networks for long periods.
 - **Argon2id:** The recommended modern password-hashing algorithm (slow and memory-hard).
 - **Asset:** Anything of value you need to protect.
-- **Asymmetric encryption:** Public-key cryptography with a key pair: public to encrypt or verify, private to decrypt or sign.
+- **Asymmetric (public-key) cryptography:** Cryptography using a public/private key pair, specialized by algorithm into encryption/key encapsulation (RSA-OAEP, ML-KEM), digital signatures (Ed25519, ECDSA), or key exchange (X25519).
 - **Attack surface:** All the places an attacker could try to get in.
 - **Authentication (AuthN):** Proving who you are.
 - **Authenticity:** Being able to trust who something came from.
