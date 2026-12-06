@@ -1370,7 +1370,7 @@ You hold SSH keys, cloud credentials and source-code access, so attackers target
 #### The Checklist
 **Accounts**
 
-- [ ] Password manager for everything; unique passwords; master passphrase memorized and nowhere else.
+- [ ] Password manager for everything; unique passwords; strong master passphrase memorized **and** written on an offline emergency sheet stored in a physically secure place (safe or locked box, never in cloud notes)—forgetting a rarely typed passphrase after months of biometric unlocks means permanent lockout.
 - [ ] Passkeys or security keys on email, password manager, GitHub/GitLab, cloud consoles, and domain registrars.
 - [ ] Recovery codes stored safely; recovery phone and email up to date.
 - [ ] Phone carrier account PIN or port-out protection turned on (anti-SIM-swap).
