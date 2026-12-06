@@ -1139,7 +1139,7 @@ restic -r /Volumes/BackupDrive/restic-repo snapshots   # list backups
 restic -r /Volumes/BackupDrive/restic-repo restore latest --target /tmp/restore-test   # the step everyone skips
 ```
 
-For production, managed database snapshots are copied to a **separate AWS account** with object lock, and once a quarter someone restores one into a scratch environment and times it. That number becomes your real recovery time.
+For production, managed database snapshots are copied to a **separate AWS account** into a vault protected by **AWS Backup Vault Lock** in compliance mode (native RDS snapshots don't support S3 Object Lock directly; S3 Object Lock applies to backups/exports stored in S3 buckets). Once a quarter someone restores a snapshot into a scratch environment and times it; that number becomes your real recovery time.
 
 > **Try It Yourself (10 mins):** Restore one file from whatever backup you currently use (Time Machine, File History, a cloud drive's version history) to a different folder. If you can't, you don't have a backup yet; you have a hope.
 
