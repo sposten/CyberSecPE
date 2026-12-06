@@ -493,7 +493,7 @@ sequenceDiagram
 - **Not validating tokens properly:** check the signature, issuer, audience and expiry of every token, using a maintained library.
 - **Overly broad scopes:** asking for "full mailbox access" when you need "read profile."
 - **Consent phishing:** attackers register a malicious app and trick users into granting it OAuth access to their mail or files. No password stolen, MFA irrelevant. Admins should restrict which apps users can approve and review grants.
-- **Long-lived tokens in the wrong place:** access tokens in browser `localStorage`, refresh tokens in logs, API keys in Git.
+- **Tokens in the wrong place:** bearer tokens in browser `localStorage` (readable by any XSS script; prefer `HttpOnly`, `Secure`, `SameSite` session cookies managed by your backend), refresh tokens in logs, API keys in Git.
 - **Rolling your own:** use your platform's SDK or a battle-tested library, and follow the current best-practice guidance (OAuth 2.1 work folds in lessons like "always use PKCE").
 
 #### Authorization Models
@@ -851,7 +851,7 @@ print(db.execute("SELECT * FROM users WHERE name = ?", (name,)).fetchall())
 The fix is always the same idea: **keep code and data separate**. Parameterized queries or an ORM for SQL, argument lists instead of shell strings for commands (`subprocess.run(["ping", host])`, not `os.system("ping " + host)`).
 
 #### Cross-Site Scripting (XSS)
-XSS is injection into a *web page*: an attacker gets their JavaScript to run in other users' browsers, where it can steal session data or act as the user. If a comment containing `<script>...</script>` or `<img src=x onerror=...>` is rendered as raw HTML, everyone who views it runs the attacker's code. Defenses: let your framework **escape output by default** (React, Angular, Vue, Django and Rails templates all do), avoid raw-HTML escape hatches like `innerHTML` and `dangerouslySetInnerHTML`, sanitize any HTML you must allow with a library like DOMPurify, and add a **Content Security Policy (CSP)** header as a second layer.
+XSS is injection into a *web page*: an attacker gets their JavaScript to run in other users' browsers, where it can steal session data or act as the user. If a comment containing `<script>...</script>` or `<img src=x onerror=...>` is rendered as raw HTML, everyone who views it runs the attacker's code. Defenses: let your framework **escape output by default** (React, Angular, Vue, Django and Rails templates all do), avoid raw-HTML escape hatches like `innerHTML` and `dangerouslySetInnerHTML`, sanitize any HTML you must allow with a library like DOMPurify, add a **Content Security Policy (CSP)** header as a second layer, and harden session cookies with **`HttpOnly`** (blocks JavaScript from reading the cookie), **`Secure`** (HTTPS only), and **`SameSite=Lax`** (or `Strict`). The `SameSite` flag—paired with your framework's built-in **CSRF (Cross-Site Request Forgery)** token on state-changing requests—also stops a malicious third-party site from making a logged-in user's browser submit actions on their behalf.
 
 #### Server-Side Request Forgery (SSRF)
 Your server fetches URLs on a user's behalf ("import image from URL", webhooks, link previews). An attacker supplies an *internal* address instead, such as the cloud **metadata service** at `169.254.169.254`, which can hand out the server's cloud credentials. SSRF was central to a major 2019 bank breach. Defenses: allow-list destinations, block private and link-local ranges *after* resolving DNS, and on AWS require **IMDSv2**, which blunts simple SSRF.
