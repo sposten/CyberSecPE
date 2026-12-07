@@ -342,24 +342,28 @@ So good systems do two more things:
 > [!WARNING]
 > **Never write your own password storage.** Use your framework's built-in auth (Django, Rails, ASP.NET Identity, Laravel all do this well) or a vetted library such as `argon2-cffi` (Python) or the `argon2`/`bcrypt` packages in other languages. If you ever see passwords stored with MD5, SHA-1, plain SHA-256, or (worst of all) encrypted or in plain text, that's a bug to fix now.
 
-Here's what salting and slow hashing look like with nothing but Python's standard library:
+Here's what salting and slow hashing look like with nothing but Python's standard library (using OWASP's recommended minimum `scrypt` cost of `n=2**17, r=8, p=1` ≈ 128 MiB RAM; note that Python's default OpenSSL `maxmem` cap is 32 MiB, so `maxmem` must be raised explicitly):
 
 ```python
 import hashlib, hmac, os
 
+SCRYPT_PARAMS = dict(n=2**17, r=8, p=1, maxmem=256 * 1024 * 1024)
+
 def hash_password(password: str) -> tuple[bytes, bytes]:
     salt = os.urandom(16)                                   # unique per user
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    digest = hashlib.scrypt(password.encode(), salt=salt, **SCRYPT_PARAMS)
     return salt, digest
 
 def check_password(password: str, salt: bytes, digest: bytes) -> bool:
-    attempt = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    attempt = hashlib.scrypt(password.encode(), salt=salt, **SCRYPT_PARAMS)
     return hmac.compare_digest(attempt, digest)             # constant-time compare
 
 salt, digest = hash_password("correct horse battery staple")
 print(check_password("correct horse battery staple", salt, digest))  # True
 print(check_password("Summer2026!", salt, digest))                   # False
 ```
+
+*(Note: Apple's built-in macOS `/usr/bin/python3` links LibreSSL and omits `hashlib.scrypt`, raising `AttributeError`—run this with Homebrew or python.org Python built against OpenSSL. Real libraries like `argon2-cffi` also store the algorithm and cost parameters inside the hash string so you can raise them later without breaking existing logins.)*
 
 #### How Passwords Actually Get Stolen
 | Method | How it works | What stops it |
