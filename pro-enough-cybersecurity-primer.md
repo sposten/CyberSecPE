@@ -1500,8 +1500,8 @@ Panic makes things worse. Work the checklist that fits, note what you see and wh
 7. **Tell people who might be targeted next** (contacts, vendors, your team), and report to the platform. If money moved, call your bank now.
 
 #### A Laptop or Desktop
-1. **Disconnect from the network** (Wi-Fi off, cable out) but **don't power off** if your security team may want to investigate; memory evidence disappears on shutdown.
-2. **At work: call security/IT now** and follow their instructions. EDR may let them isolate and investigate remotely.
+1. **At work: call security/IT first** and don't power off (memory evidence disappears on shutdown). Keep it connected long enough for them to trigger remote EDR network containment and collect evidence—unless you see ransomware actively encrypting files or can't reach IT, in which case disconnect immediately.
+2. **At home (no EDR): disconnect from the network** right away (Wi-Fi off, cable out) so malware can't exfiltrate data or spread on your LAN.
 3. **At home:** run a full scan with your built-in security tool (Microsoft Defender, macOS's protections plus a reputable scanner); check startup items, browser extensions and recently installed apps.
 4. **From a different, clean device, change passwords** for important accounts, starting with email and your password manager, and **sign out all sessions**, because infostealers take cookies.
 5. **When in doubt, wipe and reinstall** the OS, then restore *files* (not applications) from a backup made before the compromise.
@@ -1509,7 +1509,7 @@ Panic makes things worse. Work the checklist that fits, note what you see and wh
 
 #### A Server
 1. **Don't destroy evidence:** snapshot the disk (cloud snapshots make this easy) and save logs before changing things.
-2. **Contain:** restrict network access (security group or firewall) to just your admin IP; don't simply shut down unless it's actively causing harm.
+2. **Contain:** lock down **both inbound and outbound** network rules (security group or firewall)—allow inbound only from your admin/forensics IP and block outbound traffic (cloud security groups allow all egress by default, which otherwise lets reverse shells and data exfiltration keep running). Don't simply shut down unless it's actively causing harm.
 3. **Investigate from a copy where possible:** check `last`, `journalctl`, `/var/log/auth.log` (or `/var/log/secure`), unexpected users (`getent passwd`), `~/.ssh/authorized_keys` for every user, cron jobs and systemd timers, listening ports (`sudo ss -tulpn`), and unfamiliar processes.
 4. **Rotate every secret the server held:** SSH keys, API keys, database passwords, cloud credentials (assume they were read).
 5. **Rebuild from a known-good image** and redeploy; don't try to "clean" a rooted server. Patch the hole that let them in first, or they'll walk right back.
