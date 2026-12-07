@@ -426,13 +426,18 @@ With a hardware security key (like a YubiKey) or a passkey, there's no code for 
 
 1. The website sends a random **challenge**.
 2. Your browser tells the authenticator **which domain** is asking.
-3. The authenticator signs the challenge with a private key that was created *for that domain only* and never leaves the device.
+3. The authenticator signs the challenge with a private key created *for that domain only*; the private key is never sent to the website.
 4. The site checks the signature with the public key it stored when you registered.
 
 If you're on `examp1e.com`, the authenticator has no key for that domain, so nothing useful happens. The protection is in the protocol, not in your ability to spot a typo in a URL.
 
-#### Passkeys
-**Passkeys** are FIDO2/WebAuthn credentials made friendly for everyone. Instead of living only on a USB key, they can be stored in Apple's iCloud Keychain, Google Password Manager, Windows Hello, or third-party managers like 1Password and Bitwarden, and sync across your devices. You unlock them with your fingerprint, face or device PIN. Under the hood it's the same public-key challenge-response, so they're phishing-resistant, and there's no password to reuse, leak or crack.
+#### Passkeys: Synced vs. Device-Bound
+**Passkeys** are FIDO2/WebAuthn credentials made friendly for everyone, and they come in two flavors that carry different trade-offs:
+
+- **Synced passkeys** live in Apple's iCloud Keychain, Google Password Manager, or third-party managers like 1Password and Bitwarden, syncing end-to-end encrypted across your devices so losing one phone doesn't lock you out. Because the private key *does* leave a single device to sync, protecting that cloud account or vault becomes critical.
+- **Device-bound passkeys** stay locked inside one piece of hardware (a USB security key like a YubiKey, or a TPM-backed credential like Windows Hello) and can never be exported.
+
+You unlock both with your fingerprint, face, or device PIN, and both use the same phishing-resistant challenge-response with no password to reuse or crack. Synced passkeys are a huge upgrade for everyday accounts; for high-value admin accounts or regulated environments (such as NIST SP 800-63B-4's highest assurance level, AAL3), prefer **device-bound** hardware security keys.
 
 Major platforms and a fast-growing list of sites support passkeys. Where a site offers them, use them.
 
