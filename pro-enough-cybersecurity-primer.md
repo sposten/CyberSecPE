@@ -861,13 +861,13 @@ print(db.execute("SELECT * FROM users WHERE name = ?", (name,)).fetchall())
 # -> []
 ```
 
-The fix is always the same idea: **keep code and data separate**. Parameterized queries or an ORM for SQL, argument lists instead of shell strings for commands (`subprocess.run(["ping", host])`, not `os.system("ping " + host)`).
+The fix is always the same idea: **keep code and data separate**. Parameterized queries or an ORM for SQL, and argument lists instead of shell strings for commands (`subprocess.run(["ping", "-c", "1", "--", host])`, not `os.system("ping " + host)`—note `-c 1` so `ping` doesn't run forever on Linux/macOS, and `--` plus strict input validation so an attacker can't inject leading-dash flags like `-f`).
 
 #### Cross-Site Scripting (XSS)
 XSS is injection into a *web page*: an attacker gets their JavaScript to run in other users' browsers, where it can steal session data or act as the user. If a comment containing `<script>...</script>` or `<img src=x onerror=...>` is rendered as raw HTML, everyone who views it runs the attacker's code. Defenses: let your framework **escape output by default** (React, Angular, Vue, Django and Rails templates all do), avoid raw-HTML escape hatches like `innerHTML` and `dangerouslySetInnerHTML`, sanitize any HTML you must allow with a library like DOMPurify, and add a **Content Security Policy (CSP)** header as a second layer.
 
 #### Server-Side Request Forgery (SSRF)
-Your server fetches URLs on a user's behalf ("import image from URL", webhooks, link previews). An attacker supplies an *internal* address instead, such as the cloud **metadata service** at `169.254.169.254`, which can hand out the server's cloud credentials. SSRF was central to a major 2019 bank breach. Defenses: allow-list destinations, block private and link-local ranges *after* resolving DNS, and on AWS require **IMDSv2**, which blunts simple SSRF.
+Your server fetches URLs on a user's behalf ("import image from URL", webhooks, link previews). An attacker supplies an *internal* address instead, such as the cloud **metadata service** at `169.254.169.254`, which can hand out the server's cloud credentials. SSRF was central to a major 2019 bank breach. Defenses: allow-list destinations and URL schemes (`https` only); if you must fetch arbitrary URLs, resolve DNS once, reject private/loopback/link-local ranges for both IPv4 and IPv6, connect directly to that validated IP (preventing **DNS rebinding**, where a second lookup returns an internal IP), and disable or re-validate **HTTP redirects** (otherwise a `302` can bounce you straight to `169.254.169.254`). On AWS, require **IMDSv2**, which blunts simple SSRF.
 
 > **Try It Yourself (15 mins):** PortSwigger's **Web Security Academy** (`portswigger.net/web-security`) is free and has deliberately vulnerable labs for every bug in this section. Do the first SQL injection lab and the first access-control lab. It's legal practice built for exactly this.
 
