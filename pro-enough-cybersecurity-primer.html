@@ -357,6 +357,18 @@
     .callout.try { background: #fffbeb; border-color: #d97706; }
     .quote { margin: 1rem 0; padding: 0.4rem 1rem; border-left: 4px solid var(--border); color: var(--muted); }
 
+    /* Math (MathJax SVG) and figures */
+    .math-display { overflow-x: auto; margin: 1rem 0; text-align: center; }
+    .math-display mjx-container[display="true"] { margin: 0.4em 0 !important; }
+    mjx-container svg { overflow: visible; }
+    figure { margin: 1.2rem 0; text-align: center; }
+    img { max-width: 100%; height: auto; }
+    figcaption, .figcap { color: var(--muted); font-size: 0.88rem; margin-top: 0.4rem; }
+    @media print {
+      .math-display { overflow: visible; page-break-inside: avoid; }
+      img { max-height: 7.5in; page-break-inside: avoid; }
+    }
+
 </style>
 </head>
 <body>
@@ -431,32 +443,7 @@
 <li><a href="#backups">Backups</a></li>
 </ul>
 </li>
-<li><a href="#appendix-b-the-pro-enough-glossary">Appendix B: The "Pro Enough" Glossary</a><ul>
-<li><a href="#a">A</a></li>
-<li><a href="#b">B</a></li>
-<li><a href="#c">C</a></li>
-<li><a href="#d">D</a></li>
-<li><a href="#e">E</a></li>
-<li><a href="#f">F</a></li>
-<li><a href="#g">G</a></li>
-<li><a href="#h">H</a></li>
-<li><a href="#i">I</a></li>
-<li><a href="#j">J</a></li>
-<li><a href="#k">K</a></li>
-<li><a href="#l">L</a></li>
-<li><a href="#m">M</a></li>
-<li><a href="#n">N</a></li>
-<li><a href="#o">O</a></li>
-<li><a href="#p">P</a></li>
-<li><a href="#r">R</a></li>
-<li><a href="#s">S</a></li>
-<li><a href="#t">T</a></li>
-<li><a href="#u">U</a></li>
-<li><a href="#v">V</a></li>
-<li><a href="#w">W</a></li>
-<li><a href="#x">X</a></li>
-<li><a href="#z">Z</a></li>
-</ul>
+<li><a href="#appendix-b-the-pro-enough-glossary">Appendix B: The "Pro Enough" Glossary</a>
 </li>
 <li><a href="#appendix-c-where-to-learn-more">Appendix C: Where to Learn More</a><ul>
 <li><a href="#books-worth-your-shelf">Books Worth Your Shelf</a></li>
@@ -833,22 +820,25 @@ dscl . -read /Groups/admin GroupMembership   # macOS
 <p><strong class="label">Warning</strong></p>
 <p><strong>Never write your own password storage.</strong> Use your framework's built-in auth (Django, Rails, ASP.NET Identity, Laravel all do this well) or a vetted library such as <code>argon2-cffi</code> (Python) or the <code>argon2</code>/<code>bcrypt</code> packages in other languages. If you ever see passwords stored with MD5, SHA-1, plain SHA-256, or (worst of all) encrypted or in plain text, that's a bug to fix now.</p>
 </div>
-<p>Here's what salting and slow hashing look like with nothing but Python's standard library:</p>
+<p>Here's what salting and slow hashing look like with nothing but Python's standard library (using OWASP's recommended minimum <code>scrypt</code> cost of <code>n=2**17, r=8, p=1</code> ≈ 128 MiB RAM; note that Python's default OpenSSL <code>maxmem</code> cap is 32 MiB, so <code>maxmem</code> must be raised explicitly):</p>
 <pre><code class="language-python">import hashlib, hmac, os
+
+SCRYPT_PARAMS = dict(n=2**17, r=8, p=1, maxmem=256 * 1024 * 1024)
 
 def hash_password(password: str) -&gt; tuple[bytes, bytes]:
     salt = os.urandom(16)                                   # unique per user
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    digest = hashlib.scrypt(password.encode(), salt=salt, **SCRYPT_PARAMS)
     return salt, digest
 
 def check_password(password: str, salt: bytes, digest: bytes) -&gt; bool:
-    attempt = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    attempt = hashlib.scrypt(password.encode(), salt=salt, **SCRYPT_PARAMS)
     return hmac.compare_digest(attempt, digest)             # constant-time compare
 
 salt, digest = hash_password("correct horse battery staple")
 print(check_password("correct horse battery staple", salt, digest))  # True
 print(check_password("Summer2026!", salt, digest))                   # False
 </code></pre>
+<p><em>(Note: Apple's built-in macOS <code>/usr/bin/python3</code> links LibreSSL and omits <code>hashlib.scrypt</code>, raising <code>AttributeError</code>—run this with Homebrew or python.org Python built against OpenSSL. Real libraries like <code>argon2-cffi</code> also store the algorithm and cost parameters inside the hash string so you can raise them later without breaking existing logins.)</em></p>
 <h4 id="how-passwords-actually-get-stolen">How Passwords Actually Get Stolen</h4>
 <table>
 <thead>
@@ -966,12 +956,17 @@ curl -s https://api.pwnedpasswords.com/range/5BAA6 | grep -i 1E4C9B93F3F0682250B
 <ol>
 <li>The website sends a random <strong>challenge</strong>.</li>
 <li>Your browser tells the authenticator <strong>which domain</strong> is asking.</li>
-<li>The authenticator signs the challenge with a private key that was created <em>for that domain only</em> and never leaves the device.</li>
+<li>The authenticator signs the challenge with a private key created <em>for that domain only</em>; the private key is never sent to the website.</li>
 <li>The site checks the signature with the public key it stored when you registered.</li>
 </ol>
 <p>If you're on <code>examp1e.com</code>, the authenticator has no key for that domain, so nothing useful happens. The protection is in the protocol, not in your ability to spot a typo in a URL.</p>
-<h4 id="passkeys">Passkeys</h4>
-<p><strong>Passkeys</strong> are FIDO2/WebAuthn credentials made friendly for everyone. Instead of living only on a USB key, they can be stored in Apple's iCloud Keychain, Google Password Manager, Windows Hello, or third-party managers like 1Password and Bitwarden, and sync across your devices. You unlock them with your fingerprint, face or device PIN. Under the hood it's the same public-key challenge-response, so they're phishing-resistant, and there's no password to reuse, leak or crack.</p>
+<h4 id="passkeys-synced-vs-device-bound">Passkeys: Synced vs. Device-Bound</h4>
+<p><strong>Passkeys</strong> are FIDO2/WebAuthn credentials made friendly for everyone, and they come in two flavors that carry different trade-offs:</p>
+<ul>
+<li><strong>Synced passkeys</strong> live in Apple's iCloud Keychain, Google Password Manager, or third-party managers like 1Password and Bitwarden, syncing end-to-end encrypted across your devices so losing one phone doesn't lock you out. Because the private key <em>does</em> leave a single device to sync, protecting that cloud account or vault becomes critical.</li>
+<li><strong>Device-bound passkeys</strong> stay locked inside one piece of hardware (a USB security key like a YubiKey, or a TPM-backed credential like Windows Hello) and can never be exported.</li>
+</ul>
+<p>You unlock both with your fingerprint, face, or device PIN, and both use the same phishing-resistant challenge-response with no password to reuse or crack. Synced passkeys are a huge upgrade for everyday accounts; for high-value admin accounts or regulated environments (such as NIST SP 800-63B-4's highest assurance level, AAL3), prefer <strong>device-bound</strong> hardware security keys.</p>
 <p>Major platforms and a fast-growing list of sites support passkeys. Where a site offers them, use them.</p>
 <h4 id="practical-advice">Practical Advice</h4>
 <ul>
@@ -1032,7 +1027,7 @@ curl -s https://api.pwnedpasswords.com/range/5BAA6 | grep -i 1E4C9B93F3F0682250B
 <li><strong>Not validating tokens properly:</strong> check the signature, issuer, audience and expiry of every token, using a maintained library.</li>
 <li><strong>Overly broad scopes:</strong> asking for "full mailbox access" when you need "read profile."</li>
 <li><strong>Consent phishing:</strong> attackers register a malicious app and trick users into granting it OAuth access to their mail or files. No password stolen, MFA irrelevant. Admins should restrict which apps users can approve and review grants.</li>
-<li><strong>Long-lived tokens in the wrong place:</strong> access tokens in browser <code>localStorage</code>, refresh tokens in logs, API keys in Git.</li>
+<li><strong>Tokens in the wrong place:</strong> bearer tokens in browser <code>localStorage</code> (readable by any XSS script; prefer <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> session cookies managed by your backend), refresh tokens in logs, API keys in Git.</li>
 <li><strong>Rolling your own:</strong> use your platform's SDK or a battle-tested library, and follow the current best-practice guidance (OAuth 2.1 work folds in lessons like "always use PKCE").</li>
 </ul>
 <h4 id="authorization-models">Authorization Models</h4>
@@ -1058,10 +1053,14 @@ curl -s https://api.pwnedpasswords.com/range/5BAA6 | grep -i 1E4C9B93F3F0682250B
 <p><strong>Symmetric encryption</strong> uses the same key to lock and unlock. It's fast and used for bulk data. The standard is <strong>AES</strong> (Advanced Encryption Standard), with <strong>ChaCha20</strong> as a popular alternative on devices without AES hardware.</p>
 <p>The modern rule: use <strong>authenticated encryption (AEAD)</strong>, which both encrypts and detects tampering: <strong>AES-GCM</strong> or <strong>ChaCha20-Poly1305</strong>. Analogy: a lockbox that also has a tamper-evident seal.</p>
 <p>The hard part is <strong>key management</strong>: where the key lives, who can use it, how you rotate it. That's what cloud key management services (AWS KMS, Google Cloud KMS, Azure Key Vault) are for.</p>
-<h4 id="asymmetric-encryption-public-and-private-keys">Asymmetric Encryption: Public and Private Keys</h4>
-<p><strong>Asymmetric</strong> (public-key) cryptography uses a <strong>key pair</strong>. The <strong>public key</strong> can be shared with the world; the <strong>private key</strong> never leaves its owner. Data encrypted with the public key can only be decrypted with the private key.</p>
-<p>Analogy: a mailbox with a slot. Anyone can drop a letter in (public key), only the owner has the key to open it (private key).</p>
-<p>Common algorithms: <strong>RSA</strong>, and elliptic-curve schemes like <strong>ECDSA</strong>, <strong>Ed25519</strong> and <strong>X25519</strong>. Asymmetric crypto is slow, so real systems use it to set up a shared symmetric key, then switch to AES or ChaCha20 for the data.</p>
+<h4 id="asymmetric-public-key-cryptography-public-and-private-keys">Asymmetric (Public-Key) Cryptography: Public and Private Keys</h4>
+<p><strong>Asymmetric</strong> (public-key) cryptography uses a <strong>key pair</strong>. The <strong>public key</strong> can be shared with the world; the <strong>private key</strong> never leaves its owner. Unlike older textbook examples suggest, modern public-key algorithms are specialized for different jobs:</p>
+<ul>
+<li><strong>Encryption / key encapsulation</strong> (anyone locks with the public key, only the owner unlocks with the private key—like a mailbox slot): <strong>RSA-OAEP</strong> and post-quantum <strong>ML-KEM</strong> (Section 13).</li>
+<li><strong>Digital signatures</strong> (sign with the private key, verify with the public key): <strong>Ed25519</strong>, <strong>ECDSA</strong>, <strong>RSA-PSS</strong>, and <strong>ML-DSA</strong>.</li>
+<li><strong>Key exchange</strong> (both sides derive a shared secret together): <strong>X25519</strong> and <strong>ECDHE</strong>.</li>
+</ul>
+<p>Don't mix these up: <strong>Ed25519</strong> and <strong>ECDSA</strong> cannot encrypt data, <strong>X25519</strong> cannot sign, and even with RSA you should never reuse the same key pair for both encryption and signing. Because asymmetric crypto is slow, real systems use key exchange or key encapsulation to establish a shared symmetric key, then switch to AES-GCM or ChaCha20-Poly1305 for the bulk data.</p>
 <h4 id="digital-signatures-proving-who-sent-it">Digital Signatures: Proving Who Sent It</h4>
 <p>Flip the mailbox around. The owner uses the <strong>private key to sign</strong> a message; anyone with the <strong>public key can verify</strong> the signature. A valid signature proves the message came from the key's owner (<strong>authenticity</strong>), wasn't changed (<strong>integrity</strong>), and they can't easily deny it (<strong>non-repudiation</strong>). Software updates, signed Git commits, container images, TLS certificates and passkeys all rely on signatures.</p>
 <h4 id="key-exchange-agreeing-on-a-secret-in-public">Key Exchange: Agreeing on a Secret in Public</h4>
@@ -1306,21 +1305,22 @@ sudo ufw enable &amp;&amp; sudo ufw status verbose
 <tbody>
 <tr>
 <td style="text-align: left;"><strong>SPF</strong></td>
-<td style="text-align: left;">Which servers may send mail for this domain</td>
+<td style="text-align: left;">Which servers may send mail for the envelope sender domain (<code>Return-Path</code>), not the visible <code>From:</code> header</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>DKIM</strong></td>
-<td style="text-align: left;">Public key to verify the signature the sending server adds to each message</td>
+<td style="text-align: left;">Public key to verify the cryptographic signature the sending server adds under its signing domain (<code>d=</code>)</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>DMARC</strong></td>
-<td style="text-align: left;">What receivers should do when SPF/DKIM fail (<code>none</code>, <code>quarantine</code>, <code>reject</code>) and where to send reports</td>
+<td style="text-align: left;">Requires <strong>domain alignment</strong>—<em>either</em> SPF <em>or</em> DKIM must pass with a domain matching the visible <code>From:</code> header—and tells receivers what to do if neither aligns (<code>none</code>, <code>quarantine</code>, <code>reject</code>) plus where to send reports</td>
 </tr>
 </tbody>
 </table>
+<p>Alignment is why DMARC matters: without it, an attacker can pass SPF and DKIM for <code>attacker.example</code> while forging <code>From: ceo@example.com</code>. Requiring <em>either</em> aligned SPF <em>or</em> aligned DKIM also lets legitimately forwarded mail (which often breaks SPF) still pass via DKIM.</p>
 <pre><code class="language-bash">dig +short TXT example.com              # look for "v=spf1 ..."
 dig +short TXT _dmarc.google.com        # a real DMARC policy
-dig +dnssec example.com A | grep -E "flags|RRSIG"   # "ad" flag = validated by your resolver
+dig +dnssec @1.1.1.1 example.com A | grep -E "flags|RRSIG"   # "ad" flag = validated (query a validating resolver like 1.1.1.1 or 9.9.9.9)
 </code></pre>
 <h4 id="wi-fi-security">Wi-Fi Security</h4>
 <table>
@@ -1469,11 +1469,11 @@ print(db.execute(f"SELECT * FROM users WHERE name = '{name}'").fetchall())
 print(db.execute("SELECT * FROM users WHERE name = ?", (name,)).fetchall())
 # -&gt; []
 </code></pre>
-<p>The fix is always the same idea: <strong>keep code and data separate</strong>. Parameterized queries or an ORM for SQL, argument lists instead of shell strings for commands (<code>subprocess.run(["ping", host])</code>, not <code>os.system("ping " + host)</code>).</p>
+<p>The fix is always the same idea: <strong>keep code and data separate</strong>. Parameterized queries or an ORM for SQL, and argument lists instead of shell strings for commands (<code>subprocess.run(["ping", "-c", "1", "--", host])</code>, not <code>os.system("ping " + host)</code>—note <code>-c 1</code> so <code>ping</code> doesn't run forever on Linux/macOS, and <code>--</code> plus strict input validation so an attacker can't inject leading-dash flags like <code>-f</code>).</p>
 <h4 id="cross-site-scripting-xss">Cross-Site Scripting (XSS)</h4>
-<p>XSS is injection into a <em>web page</em>: an attacker gets their JavaScript to run in other users' browsers, where it can steal session data or act as the user. If a comment containing <code>&lt;script&gt;...&lt;/script&gt;</code> or <code>&lt;img src=x onerror=...&gt;</code> is rendered as raw HTML, everyone who views it runs the attacker's code. Defenses: let your framework <strong>escape output by default</strong> (React, Angular, Vue, Django and Rails templates all do), avoid raw-HTML escape hatches like <code>innerHTML</code> and <code>dangerouslySetInnerHTML</code>, sanitize any HTML you must allow with a library like DOMPurify, and add a <strong>Content Security Policy (CSP)</strong> header as a second layer.</p>
+<p>XSS is injection into a <em>web page</em>: an attacker gets their JavaScript to run in other users' browsers, where it can steal session data or act as the user. If a comment containing <code>&lt;script&gt;...&lt;/script&gt;</code> or <code>&lt;img src=x onerror=...&gt;</code> is rendered as raw HTML, everyone who views it runs the attacker's code. Defenses: let your framework <strong>escape output by default</strong> (React, Angular, Vue, Django and Rails templates all do), avoid raw-HTML escape hatches like <code>innerHTML</code> and <code>dangerouslySetInnerHTML</code>, sanitize any HTML you must allow with a library like DOMPurify, add a <strong>Content Security Policy (CSP)</strong> header as a second layer, and harden session cookies with <strong><code>HttpOnly</code></strong> (blocks JavaScript from reading the cookie), <strong><code>Secure</code></strong> (HTTPS only), and <strong><code>SameSite=Lax</code></strong> (or <code>Strict</code>). The <code>SameSite</code> flag—paired with your framework's built-in <strong>CSRF (Cross-Site Request Forgery)</strong> token on state-changing requests—also stops a malicious third-party site from making a logged-in user's browser submit actions on their behalf.</p>
 <h4 id="server-side-request-forgery-ssrf">Server-Side Request Forgery (SSRF)</h4>
-<p>Your server fetches URLs on a user's behalf ("import image from URL", webhooks, link previews). An attacker supplies an <em>internal</em> address instead, such as the cloud <strong>metadata service</strong> at <code>169.254.169.254</code>, which can hand out the server's cloud credentials. SSRF was central to a major 2019 bank breach. Defenses: allow-list destinations, block private and link-local ranges <em>after</em> resolving DNS, and on AWS require <strong>IMDSv2</strong>, which blunts simple SSRF.</p>
+<p>Your server fetches URLs on a user's behalf ("import image from URL", webhooks, link previews). An attacker supplies an <em>internal</em> address instead, such as the cloud <strong>metadata service</strong> at <code>169.254.169.254</code>, which can hand out the server's cloud credentials. SSRF was central to a major 2019 bank breach. Defenses: allow-list destinations and URL schemes (<code>https</code> only); if you must fetch arbitrary URLs, resolve DNS once, reject private/loopback/link-local ranges for both IPv4 and IPv6, connect directly to that validated IP (preventing <strong>DNS rebinding</strong>, where a second lookup returns an internal IP), and disable or re-validate <strong>HTTP redirects</strong> (otherwise a <code>302</code> can bounce you straight to <code>169.254.169.254</code>). On AWS, require <strong>IMDSv2</strong>, which blunts simple SSRF.</p>
 <div class="callout try">
 <p><strong>Try It Yourself (15 mins):</strong> PortSwigger's <strong>Web Security Academy</strong> (<code>portswigger.net/web-security</code>) is free and has deliberately vulnerable labs for every bug in this section. Do the first SQL injection lab and the first access-control lab. It's legal practice built for exactly this.</p>
 </div>
@@ -1878,7 +1878,7 @@ restic -r /Volumes/BackupDrive/restic-repo backup ~/projects
 restic -r /Volumes/BackupDrive/restic-repo snapshots   # list backups
 restic -r /Volumes/BackupDrive/restic-repo restore latest --target /tmp/restore-test   # the step everyone skips
 </code></pre>
-<p>For production, managed database snapshots are copied to a <strong>separate AWS account</strong> with object lock, and once a quarter someone restores one into a scratch environment and times it. That number becomes your real recovery time.</p>
+<p>For production, managed database snapshots are copied to a <strong>separate AWS account</strong> into a vault protected by <strong>AWS Backup Vault Lock</strong> in compliance mode (native RDS snapshots don't support S3 Object Lock directly; S3 Object Lock applies to backups/exports stored in S3 buckets). Once a quarter someone restores a snapshot into a scratch environment and times it; that number becomes your real recovery time.</p>
 <div class="callout try">
 <p><strong>Try It Yourself (10 mins):</strong> Restore one file from whatever backup you currently use (Time Machine, File History, a cloud drive's version history) to a different folder. If you can't, you don't have a backup yet; you have a hope.</p>
 </div>
@@ -2113,7 +2113,7 @@ sha256sum -c evidence.sha256        # later: verifies nothing changed
 <h4 id="the-checklist">The Checklist</h4>
 <p><strong>Accounts</strong></p>
 <ul>
-<li>[ ] Password manager for everything; unique passwords; master passphrase memorized and nowhere else.</li>
+<li>[ ] Password manager for everything; unique passwords; strong master passphrase memorized <strong>and</strong> written on an offline emergency sheet stored in a physically secure place (safe or locked box, never in cloud notes)—forgetting a rarely typed passphrase after months of biometric unlocks means permanent lockout.</li>
 <li>[ ] Passkeys or security keys on email, password manager, GitHub/GitLab, cloud consoles, and domain registrars.</li>
 <li>[ ] Recovery codes stored safely; recovery phone and email up to date.</li>
 <li>[ ] Phone carrier account PIN or port-out protection turned on (anti-SIM-swap).</li>
@@ -2281,8 +2281,8 @@ git config --global commit.gpgsign true
 </ol>
 <h4 id="a-laptop-or-desktop">A Laptop or Desktop</h4>
 <ol>
-<li><strong>Disconnect from the network</strong> (Wi-Fi off, cable out) but <strong>don't power off</strong> if your security team may want to investigate; memory evidence disappears on shutdown.</li>
-<li><strong>At work: call security/IT now</strong> and follow their instructions. EDR may let them isolate and investigate remotely.</li>
+<li><strong>At work: call security/IT first</strong> and don't power off (memory evidence disappears on shutdown). Keep it connected long enough for them to trigger remote EDR network containment and collect evidence—unless you see ransomware actively encrypting files or can't reach IT, in which case disconnect immediately.</li>
+<li><strong>At home (no EDR): disconnect from the network</strong> right away (Wi-Fi off, cable out) so malware can't exfiltrate data or spread on your LAN.</li>
 <li><strong>At home:</strong> run a full scan with your built-in security tool (Microsoft Defender, macOS's protections plus a reputable scanner); check startup items, browser extensions and recently installed apps.</li>
 <li><strong>From a different, clean device, change passwords</strong> for important accounts, starting with email and your password manager, and <strong>sign out all sessions</strong>, because infostealers take cookies.</li>
 <li><strong>When in doubt, wipe and reinstall</strong> the OS, then restore <em>files</em> (not applications) from a backup made before the compromise.</li>
@@ -2291,7 +2291,7 @@ git config --global commit.gpgsign true
 <h4 id="a-server">A Server</h4>
 <ol>
 <li><strong>Don't destroy evidence:</strong> snapshot the disk (cloud snapshots make this easy) and save logs before changing things.</li>
-<li><strong>Contain:</strong> restrict network access (security group or firewall) to just your admin IP; don't simply shut down unless it's actively causing harm.</li>
+<li><strong>Contain:</strong> lock down <strong>both inbound and outbound</strong> network rules (security group or firewall)—allow inbound only from your admin/forensics IP and block outbound traffic (cloud security groups allow all egress by default, which otherwise lets reverse shells and data exfiltration keep running). Don't simply shut down unless it's actively causing harm.</li>
 <li><strong>Investigate from a copy where possible:</strong> check <code>last</code>, <code>journalctl</code>, <code>/var/log/auth.log</code> (or <code>/var/log/secure</code>), unexpected users (<code>getent passwd</code>), <code>~/.ssh/authorized_keys</code> for every user, cron jobs and systemd timers, listening ports (<code>sudo ss -tulpn</code>), and unfamiliar processes.</li>
 <li><strong>Rotate every secret the server held:</strong> SSH keys, API keys, database passwords, cloud credentials (assume they were read).</li>
 <li><strong>Rebuild from a known-good image</strong> and redeploy; don't try to "clean" a rooted server. Patch the hole that let them in first, or they'll walk right back.</li>
@@ -2596,7 +2596,7 @@ git config --global commit.gpgsign true
 <li><strong>APT (Advanced Persistent Threat):</strong> A skilled, well-resourced attacker group, often state-linked, that stays in networks for long periods.</li>
 <li><strong>Argon2id:</strong> The recommended modern password-hashing algorithm (slow and memory-hard).</li>
 <li><strong>Asset:</strong> Anything of value you need to protect.</li>
-<li><strong>Asymmetric encryption:</strong> Public-key cryptography with a key pair: public to encrypt or verify, private to decrypt or sign.</li>
+<li><strong>Asymmetric (public-key) cryptography:</strong> Cryptography using a public/private key pair, specialized by algorithm into encryption/key encapsulation (RSA-OAEP, ML-KEM), digital signatures (Ed25519, ECDSA), or key exchange (X25519).</li>
 <li><strong>Attack surface:</strong> All the places an attacker could try to get in.</li>
 <li><strong>Authentication (AuthN):</strong> Proving who you are.</li>
 <li><strong>Authenticity:</strong> Being able to trust who something came from.</li>
@@ -2655,7 +2655,7 @@ git config --global commit.gpgsign true
 <li><strong>Diffie-Hellman / ECDHE:</strong> Key-exchange methods that let two parties agree on a secret in public.</li>
 <li><strong>Digital signature:</strong> Proof, made with a private key, of who signed data and that it's unchanged.</li>
 <li><strong>DKIM (DomainKeys Identified Mail):</strong> Email signatures verified with a key published in DNS.</li>
-<li><strong>DMARC (Domain-based Message Authentication, Reporting and Conformance):</strong> A DNS policy telling receivers what to do with mail failing SPF/DKIM.</li>
+<li><strong>DMARC (Domain-based Message Authentication, Reporting and Conformance):</strong> A DNS policy requiring either SPF or DKIM to pass and align with the visible <code>From:</code> domain, telling receivers how to handle failures.</li>
 <li><strong>DNS (Domain Name System):</strong> Turns names into IP addresses.</li>
 <li><strong>DNSSEC (DNS Security Extensions):</strong> Signed DNS records.</li>
 <li><strong>DoH / DoT (DNS over HTTPS / DNS over TLS):</strong> Encrypted DNS lookups.</li>
